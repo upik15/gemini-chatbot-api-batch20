@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>💬 Elsa Chatbot</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/three-background.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    #canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .container {
+      width: 90%;
+      max-width: 500px;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      display: flex;
+      flex-direction: column;
+      height: 600px;
+      position: relative;
+      z-index: 10;
+      backdrop-filter: blur(10px);
+    }
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 20px;
+      border-radius: 20px 20px 0 0;
+      text-align: center;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+    .header h1 { 
+      font-size: 26px; 
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .header p {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-top: 5px;
+    }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      background: rgba(245, 245, 245, 0.7);
+      border-radius: 0;
+    }
+    #messages::-webkit-scrollbar {
+      width: 6px;
+    }
+    #messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #messages::-webkit-scrollbar-thumb {
+      background: #667eea;
+      border-radius: 3px;
+    }
+    .msg {
+      margin: 12px 0;
+      padding: 14px 16px;
+      border-radius: 15px;
+      max-width: 85%;
+      word-wrap: break-word;
+      animation: fadeIn 0.3s ease;
+      line-height: 1.5;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .user {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      margin-left: auto;
+      text-align: right;
+      border-radius: 15px 0 15px 15px;
+      box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
+    }
+    .bot {
+      background: linear-gradient(135deg, #f0f0f0 0%, #e8e8e8 100%);
+      color: #333;
+      margin-right: auto;
+      border-radius: 0 15px 15px 15px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+    .input-area {
+      display: flex;
+      gap: 10px;
+      padding: 16px;
+      background: rgba(255, 255, 255, 0.8);
+      border-top: 1px solid rgba(200, 200, 200, 0.3);
+      border-radius: 0 0 20px 20px;
+    }
+    #input {
+      flex: 1;
+      padding: 12px 18px;
+      border: 2px solid #ddd;
+      border-radius: 25px;
+      font-size: 14px;
+      outline: none;
+      transition: all 0.3s;
+      background: rgba(255, 255, 255, 0.9);
+    }
+    #input:focus { 
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 12px 28px;
+      border-radius: 25px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+    }
+    button:hover { 
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
+    }
+    button:active {
+      transform: translateY(0);
+    }
+    .loading { 
+      color: #999; 
+      font-style: italic;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div class="container">
+    <div class="header">
+      <h1>💬 Elsa Chatbot</h1>
+      <p>Virtual Girlfriend AI</p>
+    </div>
+    <div id="messages"></div>
+    <div class="input-area">
+      <input type="text" id="input" placeholder="Ketik pesan...">
+      <button onclick="sendMessage()">Kirim</button>
+    </div>
+  </div>
+
+  <script>
+    // Chat functionality
+    const conversation = [];
+    const messagesDiv = document.getElementById('messages');
+    const inputEl = document.getElementById('input');
+
+    async function sendMessage() {
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      // Tampilkan pesan user
+      conversation.push({ role: 'user', text });
+      displayMessage(text, 'user');
+      inputEl.value = '';
+
+      // Kirim ke API
+      try {
+        displayMessage('Mengetik...', 'bot', true);
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conversation })
+        });
+        const data = await res.json();
+        
+        // Hapus "Mengetik..."
+        messagesDiv.lastChild.remove();
+        
+        if (data.result) {
+          conversation.push({ role: 'model', text: data.result });
+          displayMessage(data.result, 'bot');
+        } else {
+          displayMessage('❌ Error: ' + (data.message || 'Unknown error'), 'bot');
+        }
+      } catch (err) {
+        messagesDiv.lastChild.remove();
+        displayMessage('❌ Error: ' + err.message, 'bot');
+      }
+    }
+
+    function displayMessage(text, role, isLoading = false) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      if (isLoading) div.classList.add('loading');
+      div.textContent = text;
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    inputEl.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') sendMessage();
+    });
+
+    // Sambutan awal
+    window.addEventListener('load', () => {
+      displayMessage('Halo Sayang! 👋 Apa yang bisa Elsa bantu hari ini? 💕', 'bot');
+    });
+  </script>
+</body>
+</html>
